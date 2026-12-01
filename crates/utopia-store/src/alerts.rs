@@ -246,7 +246,7 @@ pub async fn list_groups(
          ORDER BY max(created_at) DESC
          LIMIT $6 OFFSET $7"
     );
-    let items: Vec<AlertGroup> = sqlx::query_as(&sql)
+    let items: Vec<AlertGroup> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(user.id)
         .bind(user.is_admin)
         .bind(&kb_ids)
@@ -259,7 +259,7 @@ pub async fn list_groups(
     // The total number of **groups**, not of rows -- the pager counts groups
     let count_sql =
         format!("{base} SELECT count(*) FROM (SELECT 1 FROM isl GROUP BY kb_id, kind, grp) g");
-    let (total,): (i64,) = sqlx::query_as(&count_sql)
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(count_sql))
         .bind(user.id)
         .bind(user.is_admin)
         .bind(&kb_ids)
@@ -293,7 +293,7 @@ pub async fn mark_group_read(
            AND a.created_at BETWEEN $7 AND $8
          ON CONFLICT DO NOTHING"
     );
-    let n = sqlx::query(&sql)
+    let n = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(user.id)
         .bind(user.is_admin)
         .bind(&kb_ids)
@@ -315,7 +315,7 @@ pub async fn unread_count(pool: &PgPool, user: &User) -> AppResult<i64> {
          LEFT JOIN alert_reads r ON r.alert_id = a.id AND r.user_id = $1
          WHERE ({VISIBLE}) AND r.user_id IS NULL"
     );
-    let (n,): (i64,) = sqlx::query_as(&sql)
+    let (n,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(user.id)
         .bind(user.is_admin)
         .bind(&kb_ids)
@@ -338,7 +338,7 @@ pub async fn mark_all_read(pool: &PgPool, user: &User) -> AppResult<u64> {
          WHERE ({VISIBLE})
          ON CONFLICT DO NOTHING"
     );
-    let n = sqlx::query(&sql)
+    let n = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(user.id)
         .bind(user.is_admin)
         .bind(&kb_ids)

@@ -164,9 +164,9 @@ pub async fn list(
     limit: i64,
     offset: i64,
 ) -> AppResult<Vec<PendingFactView>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{VIEW_SELECT} WHERE p.kb_id = $1 ORDER BY p.created_at DESC LIMIT $2 OFFSET $3"
-    ))
+    )))
     .bind(kb_id)
     .bind(limit)
     .bind(offset)
@@ -181,9 +181,9 @@ pub async fn for_chunk(
     kb_id: Uuid,
     chunk_id: Uuid,
 ) -> AppResult<Vec<PendingFactView>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{VIEW_SELECT} WHERE p.kb_id = $1 AND p.chunk_id = $2 ORDER BY p.created_at"
-    ))
+    )))
     .bind(kb_id)
     .bind(chunk_id)
     .fetch_all(pool)
@@ -191,7 +191,7 @@ pub async fn for_chunk(
 }
 
 async fn get(pool: &PgPool, kb_id: Uuid, id: Uuid) -> AppResult<PendingFactView> {
-    sqlx::query_as(&format!("{VIEW_SELECT} WHERE p.kb_id = $1 AND p.id = $2"))
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{VIEW_SELECT} WHERE p.kb_id = $1 AND p.id = $2")))
         .bind(kb_id)
         .bind(id)
         .fetch_optional(pool)

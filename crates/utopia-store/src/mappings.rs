@@ -243,7 +243,7 @@ pub async fn page(
                 OR e.canonical_name ILIKE '%' || $3 || '%'
                 OR m.source ILIKE '%' || $3 || '%'
                 OR m.table_name ILIKE '%' || $3 || '%')";
-    let rows: Vec<ConceptMapping> = sqlx::query_as(&format!(
+    let rows: Vec<ConceptMapping> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT m.id, m.concept_id, e.canonical_name AS concept_name, m.source,
                 m.table_name, m.expr, m.sql, m.unit, m.summary, m.derived, m.status
          FROM concept_mappings m
@@ -251,7 +251,7 @@ pub async fn page(
          {WHERE}
          ORDER BY e.canonical_name, m.source
          LIMIT $4 OFFSET $5"
-    ))
+    )))
     .bind(kb_id)
     .bind(status)
     .bind(q)
@@ -259,10 +259,10 @@ pub async fn page(
     .bind(offset)
     .fetch_all(pool)
     .await?;
-    let (total,): (i64,) = sqlx::query_as(&format!(
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT count(*) FROM concept_mappings m
          JOIN entities e ON e.id = m.concept_id {WHERE}"
-    ))
+    )))
     .bind(kb_id)
     .bind(status)
     .bind(q)

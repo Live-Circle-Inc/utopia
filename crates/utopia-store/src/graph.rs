@@ -408,9 +408,9 @@ pub async fn overview(
     limit: i64,
     at: Option<chrono::DateTime<chrono::Utc>>,
 ) -> AppResult<(Vec<GraphNode>, Vec<GraphEdge>, i64, i64)> {
-    let nodes: Vec<GraphNode> = sqlx::query_as(&format!(
+    let nodes: Vec<GraphNode> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{NODE_SQL} WHERE e.kb_id = $1 AND e.merged_into IS NULL ORDER BY degree DESC, e.created_at LIMIT $2"
-    ))
+    )))
     .bind(kb_id)
     .bind(limit)
     .fetch_all(pool)
@@ -575,7 +575,7 @@ pub async fn neighborhood(
 
     let ids: Vec<Uuid> = seen.into_iter().collect();
     let nodes: Vec<GraphNode> =
-        sqlx::query_as(&format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = ANY($2)"))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = ANY($2)")))
             .bind(kb_id)
             .bind(&ids)
             .fetch_all(pool)
@@ -595,11 +595,11 @@ pub async fn search_entities(
     offset: i64,
 ) -> AppResult<(Vec<GraphNode>, i64)> {
     let pattern = format!("%{}%", q.trim());
-    let nodes: Vec<GraphNode> = sqlx::query_as(&format!(
+    let nodes: Vec<GraphNode> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{NODE_SQL} WHERE e.kb_id = $1 AND e.merged_into IS NULL
          AND e.canonical_name ILIKE $2
          ORDER BY degree DESC, e.canonical_name LIMIT $3 OFFSET $4"
-    ))
+    )))
     .bind(kb_id)
     .bind(&pattern)
     .bind(limit)
@@ -623,7 +623,7 @@ pub async fn entity_detail(
     kb_id: Uuid,
     entity_id: Uuid,
 ) -> AppResult<(GraphNode, Vec<EntityFact>)> {
-    let node: GraphNode = sqlx::query_as(&format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = $2"))
+    let node: GraphNode = sqlx::query_as(sqlx::AssertSqlSafe(format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = $2")))
         .bind(kb_id)
         .bind(entity_id)
         .fetch_optional(pool)
@@ -700,9 +700,9 @@ pub async fn update_entity(
     type_id: Option<Uuid>,
     canonical_name: Option<&str>,
 ) -> AppResult<(GraphNode, GraphNode)> {
-    let before: GraphNode = sqlx::query_as(&format!(
+    let before: GraphNode = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{NODE_SQL} WHERE e.kb_id = $1 AND e.id = $2 AND e.merged_into IS NULL"
-    ))
+    )))
     .bind(kb_id)
     .bind(entity_id)
     .fetch_optional(pool)
@@ -782,7 +782,7 @@ pub async fn update_entity(
         crate::resolution::refresh_disambiguators(pool, kb_id, &before.name).await?;
     }
 
-    let after: GraphNode = sqlx::query_as(&format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = $2"))
+    let after: GraphNode = sqlx::query_as(sqlx::AssertSqlSafe(format!("{NODE_SQL} WHERE e.kb_id = $1 AND e.id = $2")))
         .bind(kb_id)
         .bind(entity_id)
         .fetch_one(pool)
@@ -798,11 +798,11 @@ pub async fn same_name_peers(
     kb_id: Uuid,
     entity_id: Uuid,
 ) -> AppResult<Vec<GraphNode>> {
-    sqlx::query_as(&format!(
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{NODE_SQL} WHERE e.kb_id = $1 AND e.merged_into IS NULL AND e.id <> $2
            AND lower(e.canonical_name) = (SELECT lower(canonical_name) FROM entities WHERE id = $2)
          ORDER BY degree DESC LIMIT 10"
-    ))
+    )))
     .bind(kb_id)
     .bind(entity_id)
     .fetch_all(pool)
@@ -1077,7 +1077,7 @@ pub async fn entity_history(
             JOIN entity_types tt ON tt.id = r.to_type_id
             WHERE r.kb_id = $1 AND r.entity_id = $2 AND r.reverted_at IS NOT NULL
         )";
-    let rows: Vec<EntityHistoryEvent> = sqlx::query_as(&format!(
+    let rows: Vec<EntityHistoryEvent> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{EVENTS}
          SELECT * FROM (
          SELECT ev.id AS fact_id, ev.at, ev.kind, ev.direction,
@@ -1142,7 +1142,7 @@ pub async fn entity_history(
          ) x
          ORDER BY x.at DESC, x.fact_id
          LIMIT $3 OFFSET $4"
-    ))
+    )))
     .bind(kb_id)
     .bind(entity_id)
     .bind(limit)
@@ -1150,9 +1150,9 @@ pub async fn entity_history(
     .fetch_all(pool)
     .await?;
     // The total counts the retype branch too, otherwise pagination comes up short
-    let (total,): (i64,) = sqlx::query_as(&format!(
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{EVENTS} SELECT (SELECT count(*) FROM ev) + (SELECT count(*) FROM rt)"
-    ))
+    )))
     .bind(kb_id)
     .bind(entity_id)
     .fetch_one(pool)
@@ -1206,7 +1206,7 @@ pub async fn graph_changes(
               AND NOT EXISTS (SELECT 1 FROM facts s WHERE s.supersedes = f.id)
               AND ($4::uuid IS NULL OR f.subject_id = $4 OR f.object_id = $4)
         )";
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{EVENTS}
          SELECT ev.id AS fact_id, ev.at, ev.kind,
                 ev.subject_id, s.canonical_name AS subject_name,
@@ -1229,7 +1229,7 @@ pub async fn graph_changes(
          WHERE $5::text[] IS NULL OR ev.kind = ANY($5)
          ORDER BY ev.at DESC, ev.id
          LIMIT $6"
-    ))
+    )))
     .bind(kb_id)
     .bind(since)
     .bind(until)

@@ -71,9 +71,9 @@ impl QueryEngine for PostgresEngine {
         sqlx::query("SET default_transaction_read_only = on")
             .execute(&pool)
             .await?;
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SET statement_timeout = '{STATEMENT_TIMEOUT_SECS}s'"
-        ))
+        )))
         .execute(&pool)
         .await?;
         // Layer 2: an outer LIMIT; row_to_json leaves type→JSON entirely to PG (the key order of
@@ -82,7 +82,7 @@ impl QueryEngine for PostgresEngine {
             "SELECT row_to_json(_q)::text AS _j FROM ( {sql} ) AS _q LIMIT {}",
             ROW_CAP + 1
         );
-        let fetched = sqlx::query(&wrapped).fetch_all(&pool).await?;
+        let fetched = sqlx::query(sqlx::AssertSqlSafe(wrapped)).fetch_all(&pool).await?;
         pool.close().await;
 
         let truncated = fetched.len() > ROW_CAP;
