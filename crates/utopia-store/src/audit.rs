@@ -104,19 +104,19 @@ pub async fn review_history(
 ) -> AppResult<(Vec<AuditEventView>, i64)> {
     const COND: &str = "e.kb_id = $1 AND (e.action LIKE 'review.%' OR e.action LIKE 'fact.%'
                         OR e.action LIKE 'conflict.%' OR e.action LIKE 'merge.%')";
-    let rows: Vec<AuditEventView> = sqlx::query_as(&format!(
+    let rows: Vec<AuditEventView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, e.action, e.target_kind, e.target_id, e.detail,
                 e.actor_id, u.display_name AS actor_name, e.created_at
          FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id
          WHERE {COND} ORDER BY e.created_at DESC LIMIT $2 OFFSET $3"
-    ))
+    )))
     .bind(kb_id)
     .bind(limit)
     .bind(offset)
     .fetch_all(pool)
     .await?;
     let (total,): (i64,) =
-        sqlx::query_as(&format!("SELECT count(*) FROM audit_events e WHERE {COND}"))
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM audit_events e WHERE {COND}")))
             .bind(kb_id)
             .fetch_one(pool)
             .await?;
@@ -157,13 +157,13 @@ pub async fn list_for_kb(
            AND ($4::timestamptz IS NULL OR e.created_at >= $4)
            AND ($5::timestamptz IS NULL OR e.created_at < $5)";
 
-    let rows: Vec<AuditEventView> = sqlx::query_as(&format!(
+    let rows: Vec<AuditEventView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, e.action, e.target_kind, e.target_id, e.detail,
                 e.actor_id, u.display_name AS actor_name, e.created_at
          FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id
          {WHERE}
          ORDER BY e.created_at DESC LIMIT $6 OFFSET $7"
-    ))
+    )))
     .bind(kb_id)
     .bind(action)
     .bind(actor)
@@ -174,7 +174,7 @@ pub async fn list_for_kb(
     .fetch_all(pool)
     .await?;
 
-    let (total,): (i64,) = sqlx::query_as(&format!("SELECT count(*) FROM audit_events e {WHERE}"))
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM audit_events e {WHERE}")))
         .bind(kb_id)
         .bind(action)
         .bind(actor)

@@ -460,7 +460,7 @@ async fn set_domains_ranges(
         ("relation_type_domains", domains),
         ("relation_type_ranges", ranges),
     ] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE relation_type_id = $1"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE relation_type_id = $1")))
             .bind(relation_type_id)
             .execute(pool)
             .await?;
@@ -468,11 +468,11 @@ async fn set_domains_ranges(
             continue;
         }
         // unnest inserts them all at once, saving a round trip per row
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO {table} (relation_type_id, entity_type_id)
              SELECT $1, x FROM unnest($2::uuid[]) AS x
              ON CONFLICT DO NOTHING"
-        ))
+        )))
         .bind(relation_type_id)
         .bind(ids)
         .execute(pool)
@@ -1139,10 +1139,10 @@ pub async fn set_type_embeddings(
                 "label_embedded_model",
             ),
         };
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE {table} SET {vec_col} = $2, {text_col} = $3, {model_col} = $4
              WHERE id = $1"
-        ))
+        )))
         .bind(item.id)
         .bind(Vector::from(emb.clone()))
         .bind(&item.text)
@@ -1189,7 +1189,7 @@ pub async fn nearest_entity_types(
     } else {
         "embedding"
     };
-    let rows: Vec<(Uuid, String, String, String, f64)> = sqlx::query_as(&format!(
+    let rows: Vec<(Uuid, String, String, String, f64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT id, key, label, coalesce(description, ''), ({col} <=> $2)::float8
          FROM entity_types t
          WHERE t.kb_id = $1 AND t.{col} IS NOT NULL
@@ -1198,7 +1198,7 @@ pub async fn nearest_entity_types(
                            WHERE p.child_id = t.id OR p.parent_id = t.id))
          ORDER BY {col} <=> $2
          LIMIT $3"
-    ))
+    )))
     .bind(kb_id)
     .bind(Vector::from(embedding.to_vec()))
     .bind(limit)
@@ -1546,11 +1546,11 @@ pub async fn link_domains_ranges_bulk(
         }
         let rels: Vec<Uuid> = pairs.iter().map(|p| p.0).collect();
         let types: Vec<Uuid> = pairs.iter().map(|p| p.1).collect();
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO {table} (relation_type_id, entity_type_id)
              SELECT r, t FROM UNNEST($1::uuid[], $2::uuid[]) AS x(r, t)
              ON CONFLICT DO NOTHING"
-        ))
+        )))
         .bind(&rels)
         .bind(&types)
         .execute(pool)
@@ -1973,7 +1973,7 @@ pub async fn link_property_axioms_bulk(
                    JOIN relation_types t ON t.kb_id = $1 AND t.iri = p.dst
                   WHERE r.kb_id = $1 AND r.iri = p.src AND r.id <> t.id"
             );
-            let n = sqlx::query(&sql)
+            let n = sqlx::query(sqlx::AssertSqlSafe(sql))
                 .bind(kb_id)
                 .bind(&src)
                 .bind(&dst)

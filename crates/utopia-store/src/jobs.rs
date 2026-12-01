@@ -75,7 +75,7 @@ pub async fn requeue_failed(pool: &PgPool, scope: RequeueScope<'_>) -> AppResult
             AND ($3::uuid IS NULL OR {})",
         KB_SCOPE.replace("$KB", "$3")
     );
-    let res = sqlx::query(&sql)
+    let res = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(scope.kind)
         .bind(scope.failed_since)
         .bind(scope.kb_id)
@@ -91,7 +91,7 @@ pub async fn failed_count(pool: &PgPool, kb_id: Option<Uuid>) -> AppResult<i64> 
           WHERE j.status = 'failed' AND ($1::uuid IS NULL OR {})",
         KB_SCOPE.replace("$KB", "$1")
     );
-    Ok(sqlx::query_scalar(&sql).bind(kb_id).fetch_one(pool).await?)
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).bind(kb_id).fetch_one(pool).await?)
 }
 
 /// Claim one due job; returns None if there is none.

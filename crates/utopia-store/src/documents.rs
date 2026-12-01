@@ -93,9 +93,9 @@ pub async fn page(
         Some(Some(id)) => id.to_string(),
     };
 
-    let docs: Vec<Document> = sqlx::query_as(&format!(
+    let docs: Vec<Document> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM documents {WHERE} ORDER BY created_at DESC LIMIT $5 OFFSET $6"
-    ))
+    )))
     .bind(kb_id)
     .bind(&scope)
     .bind(q)
@@ -105,7 +105,7 @@ pub async fn page(
     .fetch_all(pool)
     .await?;
 
-    let (total,): (i64,) = sqlx::query_as(&format!("SELECT count(*) FROM documents {WHERE}"))
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM documents {WHERE}")))
         .bind(kb_id)
         .bind(&scope)
         .bind(q)

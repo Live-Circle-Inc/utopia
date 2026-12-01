@@ -41,7 +41,7 @@ pub async fn list(
                 OR EXISTS (SELECT 1 FROM conversation_messages m
                             WHERE m.conversation_id = c.id
                               AND m.content ILIKE '%' || $3 || '%'))";
-    let rows: Vec<ConversationView> = sqlx::query_as(&format!(
+    let rows: Vec<ConversationView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT c.id, c.title, c.created_at, c.updated_at,
                 (SELECT count(*) FROM conversation_messages m
                  WHERE m.conversation_id = c.id) AS message_count
@@ -49,7 +49,7 @@ pub async fn list(
          {WHERE}
          ORDER BY c.updated_at DESC
          LIMIT $4 OFFSET $5"
-    ))
+    )))
     .bind(kb_id)
     .bind(user_id)
     .bind(q)
@@ -57,7 +57,7 @@ pub async fn list(
     .bind(offset)
     .fetch_all(pool)
     .await?;
-    let (total,): (i64,) = sqlx::query_as(&format!("SELECT count(*) FROM conversations c {WHERE}"))
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM conversations c {WHERE}")))
         .bind(kb_id)
         .bind(user_id)
         .bind(q)
