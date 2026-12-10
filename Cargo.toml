@@ -35,7 +35,7 @@ anyhow = "1"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 argon2 = { version = "0.5", features = ["std"] }
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 figment = { version = "0.10", features = ["env"] }
 dotenvy = "0.15"
 tracing = "0.1"
@@ -50,11 +50,11 @@ utopia-ingest = { path = "crates/utopia-ingest" }
 utopia-reason = { path = "crates/utopia-reason" }
 utopia-search = { path = "crates/utopia-search" }
 utopia-llm = { path = "crates/utopia-llm" }
-tantivy = "0.26"
+tantivy = "0.27"
 tantivy-jieba = "0.20"
 text-splitter = "0.32"
 pdf-extract = "0.12"
-calamine = "0.36"
+calamine = "0.39"
 pgvector = { version = "0.4", features = ["sqlx"] }
 # `gzip` is not optional: one embedding call comes back with 64×1024 floats, and written out as
 # JSON text each number takes 21 bytes to carry 4 bytes of information -- 1.33 MB per response.
