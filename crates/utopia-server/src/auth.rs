@@ -49,12 +49,10 @@ pub fn issue_token(state: &AppState, user_id: Uuid) -> Result<String, AppError> 
         sub: user_id,
         exp: (Utc::now() + chrono::Duration::days(TOKEN_TTL_DAYS)).timestamp(),
     };
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(state.jwt_secret.as_bytes()),
-    )
-    .map_err(|e| AppError::Other(anyhow::anyhow!("Token issuance failed: {e}")))
+    let key = EncodingKey::from_secret(state.jwt_secret.as_bytes())
+        .map_err(|e| AppError::Other(anyhow::anyhow!("Token issuance failed: {e}")))?;
+    encode(&Header::default(), &claims, &key)
+        .map_err(|e| AppError::Other(anyhow::anyhow!("Token issuance failed: {e}")))
 }
 
 /// Whether TLS is running out in front. Reverse proxies all set `X-Forwarded-Proto`; with no
@@ -102,12 +100,10 @@ pub fn clear_auth_cookie(secure: bool) -> Cookie<'static> {
 }
 
 pub(crate) fn decode_user_id(state: &AppState, token: &str) -> Result<Uuid, AppError> {
-    let data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
-        &Validation::default(),
-    )
-    .map_err(|_| AppError::Unauthorized)?;
+    let key = DecodingKey::from_secret(state.jwt_secret.as_bytes())
+        .map_err(|_| AppError::Unauthorized)?;
+    let data = decode::<Claims>(token, &key, &Validation::default())
+        .map_err(|_| AppError::Unauthorized)?;
     Ok(data.claims.sub)
 }
 
@@ -176,44 +172,25 @@ mod tests {
     fn default_validation_accepts_own_token_and_rejects_the_rest() {
         let secret = b"test-secret-not-a-real-key";
         let claims = claims_in(7);
-        let token = encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(secret),
-        )
-        .expect("issuing must succeed");
+        let enc_key = EncodingKey::from_secret(secret).expect("valid encoding key");
+        let dec_key = DecodingKey::from_secret(secret).expect("valid decoding key");
+        let other_dec_key =
+            DecodingKey::from_secret(b"a-different-secret").expect("valid decoding key");
+        let token = encode(&Header::default(), &claims, &enc_key).expect("issuing must succeed");
 
-        let decoded = decode::<Claims>(
-            &token,
-            &DecodingKey::from_secret(secret),
-            &Validation::default(),
-        )
-        .expect("own token must verify under default validation");
+        let decoded = decode::<Claims>(&token, &dec_key, &Validation::default())
+            .expect("own token must verify under default validation");
         assert_eq!(decoded.claims.sub, claims.sub, "sub must survive the trip");
 
         assert!(
-            decode::<Claims>(
-                &token,
-                &DecodingKey::from_secret(b"a-different-secret"),
-                &Validation::default(),
-            )
-            .is_err(),
+            decode::<Claims>(&token, &other_dec_key, &Validation::default()).is_err(),
             "a token signed with another key must not verify"
         );
 
-        let expired = encode(
-            &Header::default(),
-            &claims_in(-1),
-            &EncodingKey::from_secret(secret),
-        )
-        .expect("issuing must succeed");
+        let expired =
+            encode(&Header::default(), &claims_in(-1), &enc_key).expect("issuing must succeed");
         assert!(
-            decode::<Claims>(
-                &expired,
-                &DecodingKey::from_secret(secret),
-                &Validation::default(),
-            )
-            .is_err(),
+            decode::<Claims>(&expired, &dec_key, &Validation::default()).is_err(),
             "exp must be enforced by default"
         );
     }
